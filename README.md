@@ -44,7 +44,7 @@ The first run downloads the game data of both versions (`nodes-2.31.zip` and `no
 the [`node-exports`](https://github.com/Akiway/ArchiveXL-Sector-Updater/releases/tag/node-exports) release into the
 `versions` folder. Later runs reuse them.
 
-Available versions: `1.63`, `2.02`, `2.13`, `2.2`, `2.21`, `2.31`, `2.5`.
+Available versions: `1.63`, `2.02`, `2.13`, `2.2`, `2.21`, `2.31`, `2.5`, `2.51`.
 
 ### Reading the result
 
@@ -72,13 +72,17 @@ With several files, a table at the end gives one line per file, those to look at
 converted, then nodes lost (`not found`, `source mismatch`), warnings, and nodes to check in game.
 
 ```
-file                          from  nodes  exact  match  by name  not found  source mismatch  warnings
-----------------------------  ----  -----  -----  -----  -------  ---------  ---------------  -------------
-file_1.xl                     2.31     35      6      -       10          -               19  expectedNodes
-file_2.xl                     2.31    129    116      -        6          3                4  not UTF-8
-file_3.xl                     2.31      7      7      -        -          -                -
+file                          from  nodes  unchanged  exact  match  by name  not found  source mismatch  warnings
+----------------------------  ----  -----  ---------  -----  -----  -------  ---------  ---------------  -------------
+file_1.xl                     2.31     35          2      4      -       10          -               19  expectedNodes
+file_2.xl                     2.31    129         90     26      -        6          3                4  not UTF-8
+file_3.xl                     2.31      7          7      -      -        -          -                -
 ...
 ```
+
+In the table and the per-file line (`7 nodes: 5 unchanged, 2 exact`), `unchanged` counts the `exact` nodes whose
+entry stays as it is (same sector, index and type in the new version), and `exact` only the other ones: the same
+objects at a new index or in another sector. In the `.report.tsv` file, both keep the `exact` status.
 
 Last, a `What to do` section groups the nodes left out (`source mismatch`, `not found`) by cause, with the files
 concerned and what to try: convert the file from another version, fix an index by hand, look for an object in
@@ -259,7 +263,7 @@ them, still zipped, in the `versions` folder.
 
 **`no node export for game version …` / `neither a game version nor an existing node export`**
 Check the version numbers: write `2.31` and `2.5`, not `2.3.1` or `v2.5`. Only these versions are available:
-`1.63`, `2.02`, `2.13`, `2.2`, `2.21`, `2.31`, `2.5`.
+`1.63`, `2.02`, `2.13`, `2.2`, `2.21`, `2.31`, `2.5`, `2.51`.
 
 **`the output would overwrite the input`**
 Choose another output file or folder than the input.

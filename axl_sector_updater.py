@@ -1184,6 +1184,20 @@ def row(path, kind, node, old, status, new_path=None, new=None, details=None, ac
     }
 
 
+def is_unchanged(r):
+    """An exact node whose entry stays as it is: same sector, index and type in the new version."""
+    return (r['status'] == 'exact' and not r['new_sector'] and str(r['new_index']) == str(r['old_index'])
+            and r['new_type'] == r['old_type'])
+
+
+def split_unchanged(r):
+    """A file's status counts for display: its unchanged nodes taken out of "exact" into "unchanged"."""
+    counts = defaultdict(int, r['counts'])
+    counts['unchanged'] = r.get('unchanged', 0)
+    counts['exact'] -= counts['unchanged']
+    return counts
+
+
 def is_xl(path):
     return path.lower().endswith(XL_EXTENSIONS)
 
@@ -1313,22 +1327,30 @@ def summary(rows, statuses):
                 sum(tag != 'not UTF-8' for tag, _ in r['warnings']), sum(counts.values()) - counts['exact'])
 
     rows = sorted(rows, key=lambda r: (tuple(-x for x in attention(r)), r['file'].lower()))
-    head = ['file', 'from', 'nodes'] + statuses + ['warnings']
+    # "unchanged" (the exact nodes whose entry stays as it is) is a column of its own, before "exact",
+    # and "exact" keeps only the other ones (same node, new index, sector or type)
+    displayed = {id(r): split_unchanged(r) for r in rows}
+    columns = [c for c in ['unchanged'] + statuses if any(d[c] for d in displayed.values())]
+    head = ['file', 'from', 'nodes'] + columns + ['warnings']
+
+    def cell(counts, column):
+        return str(counts[column] or '-')
+
     table = []
     for r in rows:
-        counts = r['counts']
+        counts = displayed[id(r)]
         if r['skipped']:
-            numbers = [''] * (1 + len(statuses))
+            numbers = [''] * (1 + len(columns))
             notes = r['skipped']
         else:
-            numbers = [str(sum(counts.values()))] + [str(counts[s] or '-') for s in statuses]
+            numbers = [str(sum(counts.values()))] + [cell(counts, c) for c in columns]
             notes = ', '.join(tag for tag, _ in r['warnings'])
         table.append([r['file'], r['source']] + numbers + [notes])
     totals = defaultdict(int)
-    for r in rows:
-        for s, n in r['counts'].items():
+    for counts in displayed.values():
+        for s, n in counts.items():
             totals[s] += n
-    table.append(['total', '', str(sum(totals.values()))] + [str(totals[s] or '-') for s in statuses] + [''])
+    table.append(['total', '', str(sum(totals.values()))] + [cell(totals, c) for c in columns] + [''])
     widths = [max(len(line[i]) for line in [head] + table) for i in range(len(head))]
 
     def fmt(line):
@@ -1531,10 +1553,12 @@ def run(args):
         counts = r['counts']
         for row_ in report:
             counts[row_['status']] += 1
+        r['unchanged'] = sum(map(is_unchanged, report))
         log(f'\n{input_path} ({source.version} -> {target.version}{origin})')
         for _, message in r['warnings']:
             log(f'  warning: {message}')
-        log(f'  {len(report)} nodes: ' + ', '.join(f'{counts[s]} {s}' for s in STATUSES if counts[s]))
+        shown = split_unchanged(r)
+        log(f'  {len(report)} nodes: ' + ', '.join(f'{shown[s]} {s}' for s in ['unchanged'] + STATUSES if shown[s]))
         for row_ in report:
             if row_['status'] not in ('exact', 'other mod') or row_['status'] == 'exact' and row_['note']:
                 log(f"    {row_['status']:9} {row_['sector']} #{row_['old_index']} {row_['old_type']} "
